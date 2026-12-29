@@ -4,7 +4,8 @@
 
 Designed around the same hybrid model used by Numba and Cython: normal Python handles your application shell (I/O, APIs, UI, libraries), while `@pywac.compile` accelerates numeric hot paths with flat linear memory and compile-time AST optimizations.
 
-Live demo (after enabling GitHub Pages on `/docs`): `https://Krishnapriyan-10.github.io/pywac/`
+- **PyPI:** `https://pypi.org/project/pywac/`
+- **Live demo:** `https://Krishnapriyan-10.github.io/pywac/`
 
 ---
 
@@ -31,6 +32,12 @@ Live demo (after enabling GitHub Pages on `/docs`): `https://Krishnapriyan-10.gi
 ## Installation
 
 Requires **Python 3.10+** and `wasmtime`.
+
+```bash
+pip install pywac
+```
+
+For local development from source:
 
 ```bash
 git clone https://github.com/Krishnapriyan-10/pywac.git
@@ -122,4 +129,4 @@ Measured on Windows (x64, Python 3.13.1). Peak RAM includes Python heap (`tracem
 
 ## License
 
-Suggested: **MIT License** (add a `LICENSE` file at the repository root before publishing).
+MIT License — see [LICENSE](LICENSE).
