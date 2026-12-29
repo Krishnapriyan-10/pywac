@@ -1,0 +1,2675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>pywac — Observer Bay</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23080b10'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%2338bdf8'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #070a0f;
+      --wall: #0b1018;
+      --bezel: #182231;
+      --line: #243246;
+      --text: #e8eef6;
+      --muted: #93a4bc;
+      --live: #ef4444;
+      --accent: #38bdf8;
+      --violet: #a78bfa;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #fb7185;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(980px 420px at 42% -6%, rgba(56, 189, 248, 0.09), transparent 65%),
+        radial-gradient(740px 340px at 88% 12%, rgba(167, 139, 250, 0.06), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .room {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 1.15rem 1rem 0;
+      flex: 1 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.7rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .brand {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-size: 0.96rem;
+    }
+
+    .pill-status {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      padding: 0.18rem 0.55rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(16, 23, 34, 0.8);
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .seg-toggle {
+      display: inline-flex;
+      background: #0d1420;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-toggle button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.78rem;
+      padding: 0.34rem 0.72rem;
+      border-radius: 7px;
+      font-weight: 600;
+    }
+
+    .seg-toggle button.active {
+      background: var(--accent);
+      color: #04131d;
+    }
+
+    .context-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem 0.9rem;
+      padding: 0.55rem 0.85rem;
+      margin-bottom: 0.6rem;
+      background: rgba(11, 16, 24, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .strip-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .who-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      color: var(--muted);
+    }
+
+    .who-chip strong { color: var(--text); }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+
+    .dot.w { background: var(--accent); }
+    .dot.j { background: var(--violet); }
+    .dot.p { background: var(--warn); }
+
+    .strip-note {
+      margin-left: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 900px) {
+      .strip-note { margin-left: 0; width: 100%; }
+    }
+
+    /* Prominent Milliseconds Unit Banner (visible on all channels) */
+    .unit-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      padding: 0.68rem 1rem;
+      margin-bottom: 0.92rem;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.14) 0%, rgba(56, 189, 248, 0.1) 100%);
+      border: 2px solid rgba(251, 191, 36, 0.55);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .unit-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.45rem 0.7rem;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #fef3c7;
+    }
+
+    .unit-badge {
+      display: inline-block;
+      background: var(--warn);
+      color: #1c1302;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 0.16rem 0.5rem;
+      border-radius: 6px;
+      letter-spacing: 0.06em;
+    }
+
+    .unit-rule {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .unit-examples {
+      font-size: 0.78rem;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wall-grid {
+      display: grid;
+      grid-template-columns: 2.38fr 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .wall-grid { grid-template-columns: 1fr; }
+    }
+
+    .tv {
+      position: relative;
+      background: var(--wall);
+      border: 2px solid var(--bezel);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+    }
+
+    .tv-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 0.85rem;
+      background: #080c12;
+      border-bottom: 1px solid var(--line);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      font-variant-numeric: tabular-nums;
+      position: relative;
+      z-index: 2;
+    }
+
+    .sig {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--live);
+      box-shadow: 0 0 8px var(--live);
+    }
+
+    .led.live-blink { animation: blink 1.1s steps(2, start) infinite; }
+    .led.hybrid { background: var(--warn); box-shadow: 0 0 8px rgba(251, 191, 36, 0.7); }
+    .led.guide { background: var(--accent); box-shadow: 0 0 8px rgba(56, 189, 248, 0.7); }
+    .led.rec-static { background: var(--warn); opacity: 0.9; box-shadow: none; }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.16; }
+    }
+
+    .tv-body {
+      position: relative;
+      padding: 0.95rem;
+      min-height: 430px;
+    }
+
+    .slate-wipe {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      opacity: 0;
+      background-color: #090e16;
+      background-image:
+        linear-gradient(45deg, #131c29 25%, transparent 25%),
+        linear-gradient(-45deg, #131c29 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #131c29 75%),
+        linear-gradient(-45deg, transparent 75%, #131c29 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+      transition: opacity 95ms ease;
+    }
+
+    .slate-wipe.active { opacity: 0.96; }
+
+    .wall-side {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .wall-tv {
+      cursor: pointer;
+      opacity: 0.74;
+      transition: opacity 150ms ease, border-color 150ms ease;
+    }
+
+    .wall-tv:hover { opacity: 0.96; border-color: var(--accent); }
+    .wall-tv.is-current { opacity: 1; border-color: var(--accent); }
+
+    .wall-tv .tv-body {
+      min-height: 76px;
+      padding: 0.65rem 0.85rem;
+      pointer-events: none;
+    }
+
+    .wall-preview {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+      color: var(--muted);
+      filter: blur(1px);
+      opacity: 0.82;
+      transition: filter 160ms ease, opacity 160ms ease;
+    }
+
+    .wall-tv:hover .wall-preview,
+    .wall-tv.is-current .wall-preview {
+      filter: blur(0px);
+      opacity: 1;
+    }
+
+    .wall-preview strong {
+      display: block;
+      color: var(--text);
+      font-size: 0.86rem;
+      margin-bottom: 0.14rem;
+    }
+
+    .scene-caption {
+      margin: 0 0 0.72rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.42;
+    }
+
+    .scene-caption strong { color: var(--text); }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.48rem;
+      align-items: center;
+      margin-bottom: 0.72rem;
+    }
+
+    button, select, input[type="number"] {
+      appearance: none;
+      background: #101722;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.4rem 0.7rem;
+      font-size: 0.81rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+
+    button:hover { border-color: var(--accent); }
+
+    button.primary {
+      background: var(--accent);
+      color: #04131d;
+      border-color: var(--accent);
+    }
+
+    button.active-chip {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.11);
+    }
+
+    label.toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.36rem;
+      font-size: 0.79rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      padding: 0.34rem 0.56rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #101722;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #04070c;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    .stat-pills {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin-top: 0.65rem;
+    }
+
+    @media (max-width: 640px) {
+      .stat-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .stat-pill {
+      background: #080c12;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 0.48rem 0.65rem;
+    }
+
+    .stat-pill .k {
+      display: block;
+      font-size: 0.69rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-pill .v {
+      display: block;
+      margin-top: 0.12rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .readout-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.58rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inline-notice {
+      margin: 0 0 0.68rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid rgba(251, 191, 36, 0.42);
+      background: rgba(251, 191, 36, 0.08);
+      color: #fde68a;
+      font-size: 0.78rem;
+      line-height: 1.42;
+    }
+
+    .pi-visual-box {
+      display: grid;
+      grid-template-columns: 168px 1fr;
+      gap: 0.85rem;
+      align-items: center;
+      background: #080c12;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.62rem 0.8rem;
+      margin-bottom: 0.72rem;
+    }
+
+    @media (max-width: 580px) {
+      .pi-visual-box { grid-template-columns: 1fr; }
+      .pi-visual-box canvas { max-width: 180px; }
+    }
+
+    .pi-visual-box canvas {
+      width: 168px;
+      height: 132px;
+      border-radius: 8px;
+    }
+
+    .pi-explain-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 0.28rem;
+    }
+
+    .pi-explain-steps {
+      margin: 0;
+      padding-left: 1.1rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .pi-explain-steps strong { color: var(--text); }
+
+    .pi-explain-note {
+      margin-top: 0.34rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.7rem;
+      color: var(--accent);
+    }
+
+    .verdict-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.62rem 0.85rem;
+      margin-bottom: 0.48rem;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .verdict-sub {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .race-unit-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      color: #fde68a;
+      margin: 0 0 0.42rem;
+      padding: 0 0.25rem;
+    }
+
+    .lanes {
+      display: grid;
+      gap: 0.62rem;
+    }
+
+    .lane {
+      background: #080c12;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.66rem 0.85rem;
+    }
+
+    .lane-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.83rem;
+      margin-bottom: 0.44rem;
+    }
+
+    .lane-name {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.38rem;
+      font-weight: 700;
+    }
+
+    .lane-role {
+      font-weight: 400;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .lane-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.65rem;
+      padding: 0.1rem 0.38rem;
+      border-radius: 4px;
+      background: #141d2b;
+      color: var(--muted);
+      border: 1px solid #223045;
+    }
+
+    .lane-metric {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .lane-sec {
+      color: var(--muted);
+      font-size: 0.72rem;
+      margin-left: 0.3rem;
+    }
+
+    .track {
+      position: relative;
+      height: 14px;
+      border-radius: 999px;
+      background: #141c29;
+      overflow: hidden;
+      border: 1px solid #1e2a3c;
+    }
+
+    .track::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: rgba(232, 238, 246, 0.35);
+    }
+
+    .fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+    }
+
+    .fill.js { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+    .fill.py { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .fill.c { background: linear-gradient(90deg, #059669, #34d399); }
+
+    .pending-note {
+      margin-top: 0.65rem;
+      padding: 0.52rem 0.78rem;
+      border-radius: 8px;
+      border: 1px dashed var(--line);
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .probe-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.12fr;
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    @media (max-width: 700px) {
+      .probe-grid { grid-template-columns: 1fr; }
+    }
+
+    .spiral-meta {
+      margin-top: 0.45rem;
+      padding: 0.42rem 0.6rem;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #080c12;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .spiral-meta strong { color: var(--text); }
+    .spiral-legend {
+      margin-top: 0.24rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      font-size: 0.68rem;
+    }
+
+    .lg-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      margin-right: 0.25rem;
+      vertical-align: middle;
+    }
+
+    .check-cards {
+      display: grid;
+      gap: 0.58rem;
+    }
+
+    .check-card {
+      background: #080c12;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.7rem 0.82rem;
+    }
+
+    .check-card .ctitle {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+
+    .check-body {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.79rem;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      color: var(--muted);
+    }
+
+    .why-line {
+      margin-top: 0.46rem;
+      padding-top: 0.42rem;
+      border-top: 1px dashed var(--line);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.77rem;
+      color: #fde68a;
+      line-height: 1.42;
+    }
+
+    .badge-ok {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.67rem;
+      font-weight: 700;
+      color: var(--ok);
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+    }
+
+    .badge-err {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.67rem;
+      font-weight: 700;
+      color: var(--err);
+      background: rgba(251, 113, 133, 0.1);
+      border: 1px solid rgba(251, 113, 133, 0.4);
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+    }
+
+    .ok { color: var(--ok); }
+    .err { color: var(--err); }
+
+    .size-compare {
+      background: #080c12;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.78rem 0.9rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .size-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 0.55rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .size-row {
+      display: grid;
+      grid-template-columns: 165px 1fr 110px;
+      gap: 0.6rem;
+      align-items: center;
+      font-size: 0.78rem;
+      margin-bottom: 0.42rem;
+    }
+
+    .size-row:last-child { margin-bottom: 0; }
+
+    @media (max-width: 600px) {
+      .size-row { grid-template-columns: 120px 1fr 82px; }
+    }
+
+    .size-track {
+      height: 12px;
+      border-radius: 999px;
+      background: #141c29;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+    }
+
+    .size-dot {
+      height: 100%;
+      width: 1.5%;
+      min-width: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+    }
+
+    .size-heavy {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #2b384d,
+        #2b384d 7px,
+        #1e293b 7px,
+        #1e293b 14px
+      );
+    }
+
+    .score-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #080c12;
+    }
+
+    table.score-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      min-width: 620px;
+    }
+
+    .score-table th, .score-table td {
+      padding: 0.54rem 0.62rem;
+      border-bottom: 1px solid #1b2738;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    .score-table th {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.69rem;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      background: #0a1019;
+      font-weight: 700;
+    }
+
+    .score-table tr.self-row td { background: rgba(56, 189, 248, 0.07); }
+    .score-table tr:last-child td { border-bottom: none; }
+    .c-yes { color: var(--ok); font-weight: 700; }
+    .c-mid { color: var(--warn); font-weight: 600; }
+    .c-no { color: var(--muted); }
+
+    .size-strip {
+      margin-top: 0.65rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #06090e;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.73rem;
+      color: var(--muted);
+    }
+
+    details.details-below {
+      margin-top: 0.85rem;
+      border-top: 1px solid var(--line);
+      padding-top: 0.7rem;
+    }
+
+    details.details-below > summary {
+      list-style: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: #101722;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.38rem 0.8rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      user-select: none;
+    }
+
+    details.details-below[open] > summary {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .details-drawer {
+      margin-top: 0.55rem;
+      background: #080c12;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.85rem 0.95rem;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .details-drawer p { margin: 0 0 0.45rem; color: var(--text); }
+    .details-drawer ul { margin: 0 0 0.55rem; padding-left: 1.15rem; }
+    .details-drawer li { margin-bottom: 0.25rem; }
+
+    .details-drawer pre {
+      margin: 0.55rem 0 0;
+      padding: 0.72rem;
+      border-radius: 8px;
+      background: #04070c;
+      border: 1px solid var(--line);
+      color: #cfe3fb;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.73rem;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+
+    .desk {
+      margin-top: 1.25rem;
+      background: linear-gradient(180deg, #101620 0%, #080c12 100%);
+      border-top: 2px solid var(--line);
+      padding: 0.88rem 1rem 1.18rem;
+    }
+
+    .desk-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.9rem;
+    }
+
+    .desk-hint {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .peripherals { display: flex; align-items: center; gap: 0.85rem; }
+
+    .keyboard {
+      display: grid;
+      grid-template-columns: repeat(7, 25px);
+      gap: 4px;
+      padding: 6px;
+      background: #05080d;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .key {
+      height: 18px;
+      border-radius: 3px;
+      background: #161f2d;
+      border: 1px solid #28364b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.61rem;
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+    }
+
+    .key.active {
+      background: var(--accent);
+      color: #04131d;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .mouse {
+      width: 30px;
+      height: 46px;
+      border-radius: 15px 15px 11px 11px;
+      background: #101722;
+      border: 1px solid var(--line);
+      position: relative;
+    }
+
+    .mouse::after {
+      content: "";
+      position: absolute;
+      top: 9px;
+      left: 50%;
+      width: 3px;
+      height: 10px;
+      transform: translateX(-50%);
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="room">
+    <div class="top-bar">
+      <div class="brand">
+        PYWAC // OBSERVER BAY
+        <span class="pill-status" id="loader-status">loading .wasm…</span>
+      </div>
+      <div class="top-actions">
+        <div class="seg-toggle" role="group" aria-label="Explanation mode">
+          <button id="aud-simple" class="active">Simple</button>
+          <button id="aud-tech">Technical</button>
+        </div>
+        <button id="prev-ch" title="ArrowLeft">◀ Prev</button>
+        <button id="next-ch" title="ArrowRight">Next ▶</button>
+      </div>
+    </div>
+
+    <div class="context-strip" id="context-strip">
+      <span class="strip-label" id="strip-label">Comparing 3 engines:</span>
+      <span class="who-chip"><span class="dot w"></span><strong>pywac</strong> <span id="chip-w">this project (tiny compiled file)</span></span>
+      <span class="who-chip"><span class="dot j"></span><strong>Browser JS</strong> <span id="chip-j">Chrome's fast engine</span></span>
+      <span class="who-chip"><span class="dot p"></span><strong>CPython 3.13</strong> <span id="chip-p">standard Python (recorded)</span></span>
+      <span class="strip-note" id="strip-note">Same Python math job — no tricks</span>
+    </div>
+
+    <!-- Big global time-unit banner -->
+    <div class="unit-banner" role="note" aria-label="Time unit notice">
+      <div class="unit-main">
+        <span class="unit-badge">UNIT: MILLISECONDS (ms)</span>
+        <span>ALL DEMO TIMINGS ARE IN MILLISECONDS</span>
+        <span class="unit-rule">1,000 ms = 1 sec · LOWER = FASTER</span>
+      </div>
+      <div class="unit-examples" id="unit-examples">
+        1 eye blink ≈ 150–300 ms · 57.5 ms ≈ 0.058 s · 2.5 ms ≈ 0.0025 s
+      </div>
+    </div>
+
+    <div class="wall-grid">
+      <section class="tv" aria-live="polite">
+        <div class="tv-hdr">
+          <div class="sig">
+            <span class="led live-blink" id="main-led"></span>
+            <span id="main-mode">LIVE</span>
+            <span id="main-ch">CH-01</span>
+          </div>
+          <div id="main-title">Particle Chamber</div>
+        </div>
+
+        <div class="tv-body">
+          <div class="slate-wipe" id="slate-wipe"></div>
+
+          <!-- CH-01: Visual Particle Chamber -->
+          <div id="view-0">
+            <p class="scene-caption" id="cap-0"></p>
+            <canvas id="sim-canvas" width="720" height="300"></canvas>
+            <div class="stat-pills">
+              <div class="stat-pill"><span class="k" id="s0-k1">Particles</span><span class="v" id="s0-v1">180</span></div>
+              <div class="stat-pill"><span class="k" id="s0-k2">Program size</span><span class="v" id="s0-v2">—</span></div>
+              <div class="stat-pill"><span class="k" id="s0-k3">Memory block</span><span class="v" id="s0-v3">—</span></div>
+              <div class="stat-pill"><span class="k" id="s0-k4">Update speed (ms)</span><span class="v" id="s0-v4">—</span></div>
+            </div>
+            <div class="readout-bar">
+              <div class="controls-row" style="margin:0">
+                <button id="sim-toggle">Pause</button>
+                <button id="sim-reset">Reset</button>
+                <button id="sim-links" class="active-chip">Energy Links</button>
+                <select id="sim-count" aria-label="Particle count">
+                  <option value="120">120 pts</option>
+                  <option value="180" selected>180 pts</option>
+                  <option value="260">260 pts</option>
+                </select>
+                <select id="source-mode" aria-label="Feed mode">
+                  <option value="live">LIVE (.wasm)</option>
+                  <option value="rec">Freeze</option>
+                </select>
+              </div>
+              <span id="sim-fps">fps: —</span>
+            </div>
+          </div>
+
+          <!-- CH-02: Animated Proportional Speed Race + Visual Quarter-Circle -->
+          <div id="view-1" class="hidden">
+            <p class="scene-caption" id="cap-1"></p>
+
+            <div class="pi-visual-box">
+              <canvas id="pi-canvas" width="168" height="132" aria-label="Quarter-circle strip approximation diagram"></canvas>
+              <div>
+                <div class="pi-explain-title" id="pi-box-title">Why slicing a quarter-circle finds Pi (π)</div>
+                <ol class="pi-explain-steps" id="pi-box-steps"></ol>
+                <div class="pi-explain-note" id="pi-box-note"></div>
+              </div>
+            </div>
+
+            <div class="controls-row">
+              <button id="preset-quick" title="50,000 strips">Quick (50k)</button>
+              <button id="preset-std" class="active-chip" title="500,000 strips — matches recorded CPython">Standard (500k)</button>
+              <button id="preset-heavy" title="2,000,000 strips">Heavy (2M)</button>
+              <input id="pi-n" type="number" value="500000" step="1" style="width:110px" aria-label="Strip count">
+              <label class="toggle-chip">
+                <input type="checkbox" id="pi-median" checked>
+                <span id="median-lbl">Stable avg (5 runs)</span>
+              </label>
+              <button class="primary" id="run-pi">Run Race</button>
+            </div>
+
+            <div class="inline-notice hidden" id="pi-notice"></div>
+
+            <div class="verdict-banner">
+              <span id="race-verdict">Press "Run Race" to watch all engines do the same Pi job.</span>
+              <span class="verdict-sub" id="race-verdict-sub"></span>
+            </div>
+
+            <div class="race-unit-bar">
+              <span>⏱ Measured in milliseconds (ms) — lower time finishes first</span>
+              <span>1,000 ms = 1 second</span>
+            </div>
+
+            <div class="lanes" id="race-lanes"></div>
+            <div class="pending-note" id="race-pending"></div>
+          </div>
+
+          <!-- CH-03: Dynamic Prime Spiral & Safety Probe -->
+          <div id="view-2" class="hidden">
+            <p class="scene-caption" id="cap-2"></p>
+            <div class="probe-grid">
+              <div>
+                <canvas id="prime-canvas" width="320" height="320" aria-label="Dynamic Ulam prime spiral"></canvas>
+                <div class="spiral-meta">
+                  <div id="spiral-count-line"><strong>Spiral range:</strong> 1 to 50,000</div>
+                  <div class="spiral-legend">
+                    <span><span class="lg-dot" style="background:#fbbf24"></span>1 (center)</span>
+                    <span><span class="lg-dot" style="background:#38bdf8"></span>Prime</span>
+                    <span><span class="lg-dot" style="background:#34d399"></span>Twin prime</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div class="controls-row">
+                  <button id="pr-1k">1k</button>
+                  <button id="pr-50k" class="active-chip">50k</button>
+                  <button id="pr-150k">150k</button>
+                  <input id="prime-n" type="number" value="50000" step="1" style="width:110px" aria-label="Prime upper limit">
+                </div>
+                <div class="controls-row">
+                  <button class="primary" id="run-prime">Check Answer</button>
+                  <button id="probe-div0">Test 1 ÷ 0 Safety</button>
+                </div>
+
+                <div class="inline-notice hidden" id="prime-notice"></div>
+
+                <div class="check-cards">
+                  <div class="check-card">
+                    <div class="ctitle">
+                      <span id="prime-card-title">Do pywac &amp; Browser JS agree?</span>
+                      <span class="badge-ok hidden" id="prime-badge">MATCH</span>
+                    </div>
+                    <div class="check-body" id="prime-out">Click "Check Answer" to count primes in both engines and update the spiral.</div>
+                    <div class="why-line hidden" id="prime-why"></div>
+                  </div>
+                  <div class="check-card">
+                    <div class="ctitle">
+                      <span id="trap-card-title">What happens on 1 ÷ 0?</span>
+                      <span class="badge-ok hidden" id="trap-badge">SAFE</span>
+                    </div>
+                    <div class="check-body" id="trap-out">Click "Test 1 ÷ 0 Safety" to verify pywac stops cleanly instead of returning garbage math.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CH-04: Honest Report Card & Size Visual -->
+          <div id="view-3" class="hidden">
+            <p class="scene-caption" id="cap-3"></p>
+
+            <div class="size-compare">
+              <div class="size-title">
+                <span id="size-title-lbl">Download size in the browser (visual scale)</span>
+                <span class="verdict-sub" id="size-note">measured live vs. typical full Python runtime</span>
+              </div>
+              <div class="size-row">
+                <span><strong>pywac</strong> (all 3 demos)</span>
+                <div class="size-track"><div class="size-dot"></div></div>
+                <span id="size-live-total" style="text-align:right;font-family:ui-monospace,monospace;">loading…</span>
+              </div>
+              <div class="size-row">
+                <span>Full Python runtime</span>
+                <div class="size-track"><div class="size-heavy"></div></div>
+                <span style="text-align:right;color:var(--muted);font-family:ui-monospace,monospace;">multi-MB</span>
+              </div>
+            </div>
+
+            <div class="score-wrap">
+              <table class="score-table" id="score-table"></table>
+            </div>
+
+            <div class="size-strip" id="wasm-sizes-box">Loaded .wasm files: waiting…</div>
+          </div>
+
+          <details class="details-below" id="view-details">
+            <summary id="details-summary">View details — explain this simply</summary>
+            <div class="details-drawer" id="details-content"></div>
+          </details>
+        </div>
+      </section>
+
+      <aside class="wall-side" aria-label="Wall monitors">
+        <div class="tv wall-tv is-current" data-ch="0">
+          <div class="tv-hdr">
+            <span class="sig"><span class="led live-blink"></span>LIVE CH-01</span>
+            <span>VISUAL</span>
+          </div>
+          <div class="tv-body">
+            <div class="wall-preview">
+              <strong>Particle Chamber</strong>
+              <span id="w-sub-0">Live bouncing physics</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tv wall-tv" data-ch="1">
+          <div class="tv-hdr">
+            <span class="sig"><span class="led hybrid"></span>LIVE+REC CH-02</span>
+            <span>SPEED</span>
+          </div>
+          <div class="tv-body">
+            <div class="wall-preview">
+              <strong>Who's Faster?</strong>
+              <span id="w-sub-1">Animated 3-engine race</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tv wall-tv" data-ch="2">
+          <div class="tv-hdr">
+            <span class="sig"><span class="led live-blink"></span>LIVE CH-03</span>
+            <span>TRUST</span>
+          </div>
+          <div class="tv-body">
+            <div class="wall-preview">
+              <strong>Accuracy &amp; Safety</strong>
+              <span id="w-sub-2">Live spiral + 1 ÷ 0 check</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tv wall-tv" data-ch="3">
+          <div class="tv-hdr">
+            <span class="sig"><span class="led guide"></span>GUIDE CH-04</span>
+            <span>VERDICT</span>
+          </div>
+          <div class="tv-body">
+            <div class="wall-preview">
+              <strong>Where It Fits</strong>
+              <span id="w-sub-3">Size bar &amp; honest scorecard</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <footer class="desk">
+    <div class="desk-inner">
+      <div class="desk-hint">Keys: ← / → switch monitor · 1–4 jump channel · all timings in milliseconds (ms)</div>
+      <div class="peripherals" aria-hidden="true">
+        <div class="keyboard">
+          <div class="key active" id="k-1">1</div>
+          <div class="key" id="k-2">2</div>
+          <div class="key" id="k-3">3</div>
+          <div class="key" id="k-4">4</div>
+          <div class="key" id="k-prev">←</div>
+          <div class="key" id="k-next">→</div>
+          <div class="key">⏎</div>
+        </div>
+        <div class="mouse"></div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const BOX = 10.0;
+    const DT = 0.036;
+    // Update this value if `python bench_pywac.py` reports a different desktop time on your PC.
+    const RECORDED_PI_CPYTHON_MS = { 500000: 57.450 };
+    const RECORDED_C_MS = {}; // add only real gcc -O3 timings
+
+    const PY_SNIPPETS = {
+      0: `def step_particles(state: list[float], steps: int, dt: float, box: float) -> list[float]:
+    n: int = len(state) // 4
+    for _ in range(steps):
+        for i in range(n):
+            base: int = i * 4
+            nx: float = _step_pos(state[base], state[base + 2], dt)
+            ny: float = _step_pos(state[base + 1], state[base + 3], dt)
+            state[base + 2] = _bounce_vel(nx, state[base + 2], box)
+            state[base + 3] = _bounce_vel(ny, state[base + 3], box)
+            state[base] = _clamp_box(_bounce_pos(nx, box), box)
+            state[base + 1] = _clamp_box(_bounce_pos(ny, box), box)
+    return state`,
+      1: `def estimate_pi(n: int) -> float:
+    total: float = 0.0
+    dx: float = 1.0 / float(n)
+    for i in range(n):
+        x: float = (float(i) + 0.5) * dx
+        total += (1.0 - x * x) ** 0.5
+    return 4.0 * total * dx`,
+      2: `def count_primes(limit: int) -> int:
+    if limit < 2:
+        return 0
+    count: int = 1
+    candidate: int = 3
+    while candidate <= limit:
+        if is_prime(candidate):
+            count += 1
+        candidate += 2
+    return count`,
+      3: `# build_demo.py exports standalone WebAssembly modules (zero JS glue imports):
+wasm_bytes = pywac.compile_to_wasm(fn, optimize=True)
+# Supported subset: int, float, bool, list[int], list[float]`
+    };
+
+    const CH_CONTENT = [
+      {
+        mode: "LIVE", led: "led live-blink", ch: "CH-01",
+        simpleTitle: "Particle Chamber", techTitle: "Linear Memory Physics",
+        simpleCap: "Every bouncing dot is moved by Python math compiled into a tiny browser program — no heavy Python engine loaded.",
+        techCap: "Canvas paints visuals; step_particles.wasm executes 4 compiled helper calls per particle in a single 64 KB linear memory page.",
+        simpleSummary: "What you are seeing: 120 to 260 dots bouncing inside a box, updated live around 60 times a second.",
+        simplePoints: [
+          "The glowing trails and wall ripples are just visual paint so it looks clear and alive.",
+          "The actual math (where each dot moves and when it bounces) runs inside pywac's tiny compiled WebAssembly file.",
+          "Instead of creating hundreds of separate Python objects every frame, all coordinates sit packed side by side inside one small 64 KB block of memory.",
+          "Why '< 0.1 ms'? 1 second = 1,000 ms, and browsers round their stopwatch to roughly 0.1 ms steps — one frame finishes faster than a single tick."
+        ],
+        techSummary: "ABI & runtime contract for step_particles.wasm (standalone, zero imports).",
+        techPoints: [
+          "Memory layout: u32 bump pointer at offset 0, i64 list length header at offset 8, packed IEEE-754 f64[n*4] starting at offset 16.",
+          "No host allocations during the inner loop; arena stays within 1 WebAssembly page (64 KB) for 120–260 particles.",
+          "Update speed shown below averages per-step wall time (in ms) across each ~450 ms FPS window to reduce performance.now() coarsening noise.",
+          "Honest note: this channel demonstrates smooth live WASM execution and compact RAM — CH-02 compares execution speed across engines."
+        ]
+      },
+      {
+        mode: "LIVE+REC", led: "led hybrid", ch: "CH-02",
+        simpleTitle: "Who's Faster?", techTitle: "Pi Midpoint Race",
+        simpleCap: "All 3 engines run the exact same loop to estimate Pi (π) by filling a quarter-circle with thin vertical rectangles and multiplying by 4.",
+        techCap: "Midpoint Riemann sum of 4*sqrt(1-x^2) on [0,1]. Live browser WASM/V8 timings (ms) vs. recorded standard Python (CPython 3.13) desktop baseline (N=500,000).",
+        simpleSummary: "Why a quarter-circle? A full circle of radius 1 has area π, so one quarter of it has area π ÷ 4.",
+        simplePoints: [
+          "The program slices that quarter-circle into N vertical bars, computes each bar's height from the circle curve, adds their areas, and multiplies by 4 to recover π.",
+          "Think of '500k' as 'for i in range(500_000):' — thinner bars give a better π estimate AND keep the stopwatch busy long enough to measure.",
+          "Every number is in milliseconds (ms), where 1,000 ms = 1 second. Quick (50k) finishes faster than the browser's ~0.1 ms tick.",
+          "CPython 3.13 is simply the official name for the standard Python downloaded from python.org."
+        ],
+        techSummary: "Benchmark parity & measurement caveats — what matters when judging the numbers.",
+        techPoints: [
+          "Math: ∫₀¹ √(1 - x²) dx = π/4, evaluated with midpoint rule x_i = (i + 0.5)·dx, dx = 1/N, multiplied by 4.",
+          "Parity: estimate_pi.wasm executes the exact compiled Python AST (no hand-tuned WAT); Browser JS runs the identical loop with Math.sqrt.",
+          "Noise control: warmup run + median of 5 runs when enabled. Differences within max(0.15 ms, 12%) are reported as a virtual tie instead of overclaiming a winner.",
+          "Environment caveat: pywac & JS run live in this browser's WASM/V8 engine; CPython 3.13 (57.45 ms at N=500,000) is a recorded desktop run from bench_pywac.py."
+        ]
+      },
+      {
+        mode: "LIVE", led: "led live-blink", ch: "CH-03",
+        simpleTitle: "Accuracy & Safety", techTitle: "Correctness & Trap Probe",
+        simpleCap: "Fast is useless if the math is wrong. Left: prime spiral sized to your exact limit. Right: confirm both engines match and catch 1 ÷ 0.",
+        techCap: "Left: dynamic Ulam prime spiral matching limit (1..500,000). Right: exact integer parity check (count_primes.wasm vs JS) and __pywac_err trap probe.",
+        simpleSummary: "Two trust checks: Does pywac find the exact same count of primes as JavaScript? And does it catch impossible math safely?",
+        simplePoints: [
+          "The spiral starts at 1 (yellow) in the center and winds outward up to the exact number you typed — blue dots are primes, green dots are twin primes.",
+          "When you change the limit (for example 1k → 50k → 150k → 2), the spiral updates live and shows how many prime dots were added or removed.",
+          "Numbers below 2 (like 1, 0, or negatives) are passed straight through and return 0 primes, because prime numbers start at 2.",
+          "Clicking 'Test 1 ÷ 0 Safety' forces a divide-by-zero mistake to verify pywac raises a Python-style error instead of silent garbage."
+        ],
+        techSummary: "Semantic parity checks & WebAssembly exception signaling.",
+        techPoints: [
+          "count_primes tests signed i64 comparison (limit < 2 -> 0), modulo (%), helper dispatch (is_prime), early returns, and while loops against JS.",
+          "Dynamic spiral renders exact cell numbers for limit <= 225, crisp 1:1 ImageData pixels up to side 320, and priority-painted pixels (twin > prime > 1) up to 500,000 so no prime dots vanish on downscaling.",
+          "estimate_pi(0) triggers a WebAssembly trap after setting exported global __pywac_err = 1 (mapped to Python ZeroDivisionError by the host wrapper)."
+        ]
+      },
+      {
+        mode: "GUIDE", led: "led guide", ch: "CH-04",
+        simpleTitle: "Where It Fits", techTitle: "Architecture & Tradeoffs",
+        simpleCap: "Standard Python (CPython) is great — keep using it for everyday Python. Here is honestly where pywac shines, where it doesn't, and how it compares.",
+        techCap: "Scope, download footprint, language coverage, and tradeoffs vs. CPython (standard Python), V8, C (-O3), Pyodide, and Cython/Numba. No fabricated timings.",
+        simpleSummary: "Is pywac 'good' or 'bad'? It is a small, sharp specialist — fast on pure number loops and tiny to download, not a replacement for all of Python.",
+        simplePoints: [
+          "Shines at: pure number loops (physics, formulas, counting), tiny browser files (a few KB), and predictable low memory.",
+          "Not built for: text/strings, dictionaries, websites, or pip libraries like pandas or requests — standard Python (CPython) wins there.",
+          "The download visual above compares real loaded .wasm bytes directly against a typical full Python-in-browser runtime (which usually weighs many megabytes)."
+        ],
+        techSummary: "Honest positioning: pure-Python compiler targeting minimal standalone WASM.",
+        techPoints: [
+          "CPython is the standard reference Python interpreter (written in C under the hood) — what you normally install from python.org.",
+          "Language subset: int (i64), float (f64), bool, list[int], list[float], basic control flow, and module-level helper calls.",
+          "Tradeoff vs. Pyodide: KB-scale zero-import .wasm vs. multi-MB CPython runtime that supports full stdlib/scientific wheels.",
+          "Tradeoff vs. Cython/Numba/C: no C/LLVM toolchain required to emit browser-ready WASM; mature native compilers still lead on broad production workloads and peak throughput."
+        ]
+      }
+    ];
+
+    const mods = { particles: null, pi: null, primes: null };
+    const sizes = { particles: null, pi: null, primes: null };
+    let audience = "simple";
+    let currentCh = 0;
+    let particles = new Float64Array(0);
+    let prevVx = new Float64Array(0);
+    let prevVy = new Float64Array(0);
+    let ripples = [];
+    let paused = false;
+    let showLinks = true;
+
+    let frames = 0;
+    let batchStepMs = 0;
+    let fpsMark = performance.now();
+    let lastAvgStepMs = null;
+    let lastFps = null;
+
+    let raceRafId = null;
+    let lastRaceData = null;
+    let lastPrimeData = null;
+    let lastTrapData = null;
+    let lastSpiralLimit = null;
+    let lastSpiralCount = null;
+    let lastSpiralDelta = null;
+
+    function fmtMs(ms) {
+      if (ms < 0.05) return "< 0.1 ms";
+      return `${ms.toFixed(2)} ms`;
+    }
+
+    function fmtSecHint(ms) {
+      if (ms < 0.05) return "(< 0.0001 s)";
+      const sec = ms / 1000;
+      if (sec < 0.01) return `(≈ ${sec.toFixed(4)} s)`;
+      return `(≈ ${sec.toFixed(3)} s)`;
+    }
+
+    function fmtPrimes(n) {
+      return n === 1 ? "1 prime" : `${n.toLocaleString()} primes`;
+    }
+
+    function applyAudience() {
+      const isTech = audience === "tech";
+      document.getElementById("aud-simple").classList.toggle("active", !isTech);
+      document.getElementById("aud-tech").classList.toggle("active", isTech);
+
+      document.getElementById("strip-label").textContent = isTech ? "Test setup:" : "Comparing 3 engines:";
+      document.getElementById("chip-w").textContent = isTech ? "standalone .wasm (optimize=True)" : "this project (tiny compiled file)";
+      document.getElementById("chip-j").textContent = isTech ? "V8 JIT (same loop live)" : "Chrome's fast engine";
+      document.getElementById("chip-p").textContent = isTech ? "standard Python · bench_pywac.py (N=500k)" : "standard Python (recorded)";
+      document.getElementById("strip-note").textContent = isTech
+        ? "Identical algorithm · live browser vs. recorded desktop baseline"
+        : "Same Python math job — no tricks";
+
+      document.getElementById("unit-examples").textContent = isTech
+        ? "1,000 ms = 1 s · performance.now() coarsens near ~0.1 ms · 1 blink ≈ 150–300 ms"
+        : "1 eye blink ≈ 150–300 ms · 57.5 ms ≈ 0.058 s · 2.5 ms ≈ 0.0025 s";
+
+      document.getElementById("s0-k2").textContent = isTech ? "WASM binary" : "Program size";
+      document.getElementById("s0-k3").textContent = isTech ? "Linear arena" : "Memory block";
+      document.getElementById("s0-k4").textContent = isTech ? "Avg step (ms)" : "Update speed (ms)";
+      document.getElementById("median-lbl").textContent = isTech ? "Warmup + median (5)" : "Stable avg (5 runs)";
+      document.getElementById("prime-card-title").textContent = isTech ? "count_primes parity check" : "Do pywac & Browser JS agree?";
+      document.getElementById("trap-card-title").textContent = isTech ? "estimate_pi(0) trap global" : "What happens on 1 ÷ 0?";
+      document.getElementById("size-title-lbl").textContent = isTech
+        ? "Standalone .wasm payload vs. full browser CPython runtime"
+        : "Download size in the browser (visual scale)";
+      document.getElementById("size-note").textContent = isTech
+        ? "live byteLength vs. multi-MB runtime (not exact MB benchmark)"
+        : "tiny dot vs. typical full Python runtime";
+      document.getElementById("details-summary").textContent = isTech
+        ? "View details — technical notes & compiled Python"
+        : "View details — explain this simply";
+
+      document.getElementById("w-sub-0").textContent = isTech ? "f64[n*4] arena + 4 helpers" : "Live bouncing physics";
+      document.getElementById("w-sub-1").textContent = isTech ? "WASM vs V8 vs CPython rec" : "Animated 3-engine race";
+      document.getElementById("w-sub-2").textContent = isTech ? "Dynamic spiral + trap probe" : "Live spiral + 1 ÷ 0 check";
+      document.getElementById("w-sub-3").textContent = isTech ? "Footprint & subset limits" : "Size bar & honest scorecard";
+
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`cap-${i}`).textContent = isTech ? CH_CONTENT[i].techCap : CH_CONTENT[i].simpleCap;
+      }
+
+      syncHeader();
+      renderDetails();
+      renderScoreTable();
+      updateStatPills();
+      updatePiDiagramCopy(lastRaceData ? lastRaceData.n : 500000);
+      if (lastRaceData) renderRaceView(lastRaceData, false);
+      if (lastPrimeData) renderPrimeCard(lastPrimeData);
+      if (lastTrapData) renderTrapCard(lastTrapData);
+      if (lastSpiralLimit !== null) updateSpiralCaption(lastSpiralLimit, lastSpiralCount, lastSpiralDelta);
+    }
+
+    function syncHeader() {
+      const m = CH_CONTENT[currentCh];
+      const modeVal = document.getElementById("source-mode").value;
+      const led = document.getElementById("main-led");
+      const modeLbl = document.getElementById("main-mode");
+      if (currentCh === 0 && modeVal === "rec") {
+        led.className = "led rec-static";
+        modeLbl.textContent = "FROZEN";
+      } else {
+        led.className = m.led;
+        modeLbl.textContent = m.mode;
+      }
+      document.getElementById("main-ch").textContent = m.ch;
+      document.getElementById("main-title").textContent = audience === "tech" ? m.techTitle : m.simpleTitle;
+    }
+
+    function renderDetails() {
+      const m = CH_CONTENT[currentCh];
+      const isTech = audience === "tech";
+      const box = document.getElementById("details-content");
+      box.innerHTML = "";
+
+      const p = document.createElement("p");
+      const strong = document.createElement("strong");
+      strong.textContent = `${m.ch} — ${isTech ? m.techTitle : m.simpleTitle}: `;
+      p.appendChild(strong);
+      p.appendChild(document.createTextNode(isTech ? m.techSummary : m.simpleSummary));
+      box.appendChild(p);
+
+      const ul = document.createElement("ul");
+      for (const line of (isTech ? m.techPoints : m.simplePoints)) {
+        const li = document.createElement("li");
+        li.textContent = line;
+        ul.appendChild(li);
+      }
+      box.appendChild(ul);
+
+      if (isTech) {
+        const lbl = document.createElement("div");
+        lbl.style.fontSize = "0.72rem";
+        lbl.style.fontFamily = "ui-monospace, monospace";
+        lbl.style.color = "var(--accent)";
+        lbl.textContent = currentCh === 3 ? "Export pipeline (build_demo.py):" : "Compiled Python source (examples/showcase.py):";
+        box.appendChild(lbl);
+
+        const pre = document.createElement("pre");
+        const code = document.createElement("code");
+        code.textContent = PY_SNIPPETS[currentCh];
+        pre.appendChild(code);
+        box.appendChild(pre);
+      }
+    }
+
+    function renderScoreTable() {
+      const isTech = audience === "tech";
+      const table = document.getElementById("score-table");
+      table.innerHTML = "";
+
+      let pywacSpeedTech = "✓ Fast (run CH-02)";
+      if (lastRaceData && lastRaceData.pyMs !== null && lastRaceData.wMs >= 0.05) {
+        const ratio = (lastRaceData.pyMs / lastRaceData.wMs).toFixed(0);
+        pywacSpeedTech = `✓ ~${ratio}× vs rec CPython (CH-02)`;
+      }
+
+      const headers = isTech
+        ? ["Engine", "Numeric Loops", "Browser Payload", "Zero-Div Trap", "Full Python / Libs", "Role / Tradeoff"]
+        : ["Tool", "Fast Math Loops", "Tiny Download", "Catches 1÷0", "Strings & All Libs", "Best Used For"];
+
+      const rows = [
+        {
+          self: true,
+          cols: [
+            ["pywac (this project)", ""],
+            [isTech ? pywacSpeedTech : "✓ Very fast", "c-yes"],
+            [isTech ? "✓ Few KB standalone" : "✓ Tiny dot", "c-yes"],
+            [isTech ? "✓ __pywac_err" : "✓ Yes", "c-yes"],
+            [isTech ? "✗ Typed subset" : "✗ Numbers only", "c-no"],
+            [isTech ? "Tiny browser math kernels" : "Fast small math in browser", ""]
+          ]
+        },
+        {
+          self: false,
+          cols: [
+            ["Browser JS (V8)", ""],
+            [isTech ? "✓ Near-tie / ahead live" : "✓ Very fast", "c-yes"],
+            [isTech ? "✓ Built into browser" : "✓ Already there", "c-yes"],
+            [isTech ? "~ Returns Infinity" : "~ Gives Infinity", "c-mid"],
+            [isTech ? "✗ JS, not Python" : "✗ Not Python", "c-no"],
+            [isTech ? "Default web runtime" : "Web apps in JavaScript", ""]
+          ]
+        },
+        {
+          self: false,
+          cols: [
+            ["CPython 3.13 (std Python)", ""],
+            [isTech ? "~ Slower (rec CH-02)" : "~ Slower on loops", "c-mid"],
+            [isTech ? "✗ Desktop install" : "✗ Desktop install", "c-no"],
+            [isTech ? "✓ ZeroDivisionError" : "✓ Yes", "c-yes"],
+            [isTech ? "✓ Complete" : "✓ Everything", "c-yes"],
+            [isTech ? "General Python standard" : "Everyday Python coding", ""]
+          ]
+        },
+        {
+          self: false,
+          cols: [
+            ["Native C (-O3)", ""],
+            [isTech ? "✓ Usually fastest (no data)" : "✓ Top speed (no data)", "c-yes"],
+            [isTech ? "✓ Small native bin" : "✓ Small file", "c-yes"],
+            [isTech ? "~ Manual / UB risks" : "~ Manual checks", "c-mid"],
+            [isTech ? "✗ Not Python" : "✗ Hard C code", "c-no"],
+            [isTech ? "Max raw throughput" : "Engines & OS tools", ""]
+          ]
+        },
+        {
+          self: false,
+          cols: [
+            ["Pyodide", ""],
+            [isTech ? "~ CPython-class in WASM" : "~ Normal Python speed", "c-mid"],
+            [isTech ? "✗ Multi-MB runtime" : "✗ Heavy download", "c-no"],
+            [isTech ? "✓ ZeroDivisionError" : "✓ Yes", "c-yes"],
+            [isTech ? "✓ Full + NumPy/SciPy" : "✓ Full Python & libs", "c-yes"],
+            [isTech ? "Full notebooks in browser" : "Running full Python online", ""]
+          ]
+        },
+        {
+          self: false,
+          cols: [
+            ["Cython / Numba", ""],
+            [isTech ? "✓ Very fast (native)" : "✓ Very fast", "c-yes"],
+            [isTech ? "✗ C/LLVM toolchain" : "✗ Server/desktop setup", "c-no"],
+            [isTech ? "✓ Python/native" : "✓ Yes", "c-yes"],
+            [isTech ? "~ Partial to broad" : "~ Most Python", "c-mid"],
+            [isTech ? "Production scientific code" : "Big desktop data science", ""]
+          ]
+        }
+      ];
+
+      const thead = document.createElement("thead");
+      const hr = document.createElement("tr");
+      headers.forEach((h) => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        hr.appendChild(th);
+      });
+      thead.appendChild(hr);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      rows.forEach((r) => {
+        const tr = document.createElement("tr");
+        if (r.self) tr.className = "self-row";
+        r.cols.forEach(([txt, cls], ci) => {
+          const td = document.createElement("td");
+          if (ci === 0) {
+            const strong = document.createElement("strong");
+            strong.textContent = txt;
+            td.appendChild(strong);
+          } else {
+            td.textContent = txt;
+          }
+          if (cls) td.className = cls;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+    }
+
+    function flashKey(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add("active");
+      setTimeout(() => el.classList.remove("active"), 180);
+    }
+
+    function stopRaceAnimation() {
+      if (raceRafId !== null) {
+        cancelAnimationFrame(raceRafId);
+        raceRafId = null;
+      }
+    }
+
+    function switchChannel(idx) {
+      stopRaceAnimation();
+      currentCh = ((idx % 4) + 4) % 4;
+      const wipe = document.getElementById("slate-wipe");
+      wipe.classList.add("active");
+
+      setTimeout(() => {
+        for (let i = 0; i < 4; i++) {
+          document.getElementById(`view-${i}`).classList.toggle("hidden", i !== currentCh);
+        }
+        document.querySelectorAll(".wall-tv").forEach((el) => {
+          el.classList.toggle("is-current", Number(el.dataset.ch) === currentCh);
+        });
+        document.querySelectorAll(".keyboard .key").forEach((k) => k.classList.remove("active"));
+        document.getElementById(`k-${currentCh + 1}`)?.classList.add("active");
+        syncHeader();
+        renderDetails();
+        if (currentCh === 1) {
+          drawPiDiagram(lastRaceData ? lastRaceData.n : 500000);
+          if (mods.pi && !lastRaceData) runRace();
+        }
+        if (currentCh === 2 && lastSpiralLimit === null) {
+          drawPrimeSpiral(50000, false);
+        }
+        if (currentCh === 3) {
+          renderScoreTable();
+        }
+        wipe.classList.remove("active");
+      }, 105);
+    }
+
+    /* ---------- CH-01 Particle Chamber ---------- */
+    function makeParticles(n) {
+      const arr = new Float64Array(n * 4);
+      prevVx = new Float64Array(n);
+      prevVy = new Float64Array(n);
+      ripples = [];
+      for (let i = 0; i < n; i++) {
+        const b = i * 4;
+        arr[b] = ((i * 37 + 13) % 97) / 97.0 * BOX;
+        arr[b + 1] = ((i * 61 + 29) % 97) / 97.0 * BOX;
+        const vx = (((i * 29) % 19) - 9) * 0.35 + (i % 2 === 0 ? 0.25 : -0.25);
+        const vy = (((i * 43) % 19) - 9) * 0.35 + (i % 3 === 0 ? 0.25 : -0.25);
+        arr[b + 2] = vx;
+        arr[b + 3] = vy;
+        prevVx[i] = vx;
+        prevVy[i] = vy;
+      }
+      document.getElementById("s0-v1").textContent = String(n);
+      return arr;
+    }
+
+    function stepParticlesWasm(state, steps, dt, box) {
+      const { step_particles, memory, __pywac_err } = mods.particles;
+      const needed = 16 + state.byteLength;
+      if (needed > memory.buffer.byteLength) {
+        memory.grow(Math.ceil((needed - memory.buffer.byteLength) / 65536));
+      }
+      const dv = new DataView(memory.buffer);
+      dv.setUint32(0, needed, true);
+      dv.setBigInt64(8, BigInt(state.length), true);
+      new Float64Array(memory.buffer, 16, state.length).set(state);
+      __pywac_err.value = 0;
+      const outPtr = step_particles(8, BigInt(steps), dt, box);
+      const outDv = new DataView(memory.buffer);
+      const outLen = Number(outDv.getBigInt64(outPtr, true));
+      state.set(new Float64Array(memory.buffer, outPtr + 8, outLen));
+    }
+
+    function speedColor(speed) {
+      const t = Math.max(0, Math.min(1, speed / 4.4));
+      if (t < 0.5) {
+        const u = t * 2;
+        return `rgb(${Math.round(56 + 111 * u)},${Math.round(189 - 50 * u)},${Math.round(248 + 2 * u)})`;
+      }
+      const u = (t - 0.5) * 2;
+      return `rgb(${Math.round(167 + 84 * u)},${Math.round(139 + 52 * u)},${Math.round(250 - 190 * u)})`;
+    }
+
+    function drawParticles(fadeTrails) {
+      const canvas = document.getElementById("sim-canvas");
+      const ctx = canvas.getContext("2d");
+      const sx = canvas.width / BOX;
+      const sy = canvas.height / BOX;
+
+      ctx.fillStyle = fadeTrails ? "rgba(4, 7, 12, 0.24)" : "#04070c";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.045)";
+      ctx.lineWidth = 1;
+      for (let gx = 1; gx < 10; gx++) {
+        const x = gx * sx;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let gy = 1; gy < 5; gy++) {
+        const y = gy * (canvas.height / 5);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      const n = particles.length / 4;
+      if (showLinks && n <= 260) {
+        const maxDistSq = 0.95 * 0.95;
+        ctx.lineWidth = 0.7;
+        for (let i = 0; i < n; i++) {
+          const xi = particles[i * 4];
+          const yi = particles[i * 4 + 1];
+          for (let j = i + 1; j < n; j++) {
+            const dx = xi - particles[j * 4];
+            const dy = yi - particles[j * 4 + 1];
+            const d2 = dx * dx + dy * dy;
+            if (d2 < maxDistSq) {
+              const alpha = (1 - Math.sqrt(d2) / 0.95) * 0.25;
+              ctx.strokeStyle = `rgba(96, 185, 250, ${alpha.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.moveTo(xi * sx, yi * sy);
+              ctx.lineTo(particles[j * 4] * sx, particles[j * 4 + 1] * sy);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      for (let r = ripples.length - 1; r >= 0; r--) {
+        const rp = ripples[r];
+        rp.radius += 2.2;
+        rp.alpha *= 0.86;
+        if (rp.alpha < 0.03) { ripples.splice(r, 1); continue; }
+        ctx.strokeStyle = `rgba(56, 189, 248, ${rp.alpha.toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(rp.x * sx, rp.y * sy, rp.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < n; i++) {
+        const b = i * 4;
+        const x = particles[b];
+        const y = particles[b + 1];
+        const vx = particles[b + 2];
+        const vy = particles[b + 3];
+        if (fadeTrails && (vx * prevVx[i] < 0 || vy * prevVy[i] < 0) && ripples.length < 28) {
+          ripples.push({ x, y, radius: 4, alpha: 0.72 });
+        }
+        prevVx[i] = vx;
+        prevVy[i] = vy;
+
+        const col = speedColor(Math.hypot(vx, vy));
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x * sx, y * sy, 7.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(x * sx, y * sy, 2.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function updateStatPills() {
+      const wasmKb = sizes.particles != null ? `${(sizes.particles / 1024).toFixed(1)} KB` : "—";
+      const arenaKb = mods.particles ? `${(mods.particles.memory.buffer.byteLength / 1024).toFixed(0)} KB` : "—";
+      document.getElementById("s0-v2").textContent = wasmKb;
+      document.getElementById("s0-v3").textContent = arenaKb;
+      document.getElementById("s0-v4").textContent = lastAvgStepMs == null ? "—" : fmtMs(lastAvgStepMs);
+      document.getElementById("sim-fps").textContent = lastFps == null ? "fps: —" : `fps: ${lastFps.toFixed(0)}`;
+    }
+
+    function loop() {
+      const isLive = document.getElementById("source-mode").value === "live";
+      if (currentCh === 0 && !paused && isLive && mods.particles && particles.length > 0) {
+        const t0 = performance.now();
+        stepParticlesWasm(particles, 1, DT, BOX);
+        batchStepMs += performance.now() - t0;
+        drawParticles(true);
+        frames++;
+        const now = performance.now();
+        if (now - fpsMark >= 450) {
+          lastFps = (frames * 1000) / (now - fpsMark);
+          lastAvgStepMs = batchStepMs / frames;
+          frames = 0;
+          batchStepMs = 0;
+          fpsMark = now;
+          updateStatPills();
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    /* ---------- CH-02 Quarter-Circle Diagram & Speed Race ---------- */
+    function visualStripCount(n) {
+      if (n <= 50000) return 8;
+      if (n <= 500000) return 18;
+      if (n <= 2000000) return 36;
+      return 52;
+    }
+
+    function updatePiDiagramCopy(n) {
+      const isTech = audience === "tech";
+      const strips = visualStripCount(n);
+      document.getElementById("pi-box-title").textContent = isTech
+        ? "Midpoint Riemann sum on quarter-circle [0, 1]"
+        : "Why slicing a quarter-circle finds Pi (π)";
+      const ol = document.getElementById("pi-box-steps");
+      ol.innerHTML = "";
+      const items = isTech
+        ? [
+            "Circle of radius <strong>r = 1</strong> has area <strong>π</strong>, so quadrant [0,1] has area <strong>π/4</strong>.",
+            "Sum N midpoint rectangles: <strong>y = √(1 − x²)</strong>, width <strong>dx = 1/N</strong>.",
+            "Multiply total area by <strong>4</strong> to estimate π."
+          ]
+        : [
+            "A full circle of radius 1 has area <strong>π</strong> — so <strong>¼ of it</strong> (top-right slice) has area <strong>π ÷ 4</strong>.",
+            "Fill that curved slice with thin vertical bars and add their areas.",
+            "Multiply the sum by <strong>4</strong> to get back the full circle area (<strong>π</strong>)."
+          ];
+      items.forEach((htmlStr) => {
+        const li = document.createElement("li");
+        li.innerHTML = htmlStr;
+        ol.appendChild(li);
+      });
+      document.getElementById("pi-box-note").textContent =
+        `Visual shows ${strips} bars so you can see the slices · engines actually compute ${n.toLocaleString()} bars`;
+    }
+
+    function drawPiDiagram(n) {
+      const canvas = document.getElementById("pi-canvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+      const bars = visualStripCount(n);
+
+      ctx.fillStyle = "#04070c";
+      ctx.fillRect(0, 0, W, H);
+
+      const ox = 28;
+      const oy = 112;
+      const r = 92;
+
+      ctx.strokeStyle = "rgba(147, 164, 188, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(ox, oy - r, r, r);
+
+      const barW = r / bars;
+      for (let i = 0; i < bars; i++) {
+        const xm = (i + 0.5) / bars;
+        const ym = Math.sqrt(Math.max(0, 1 - xm * xm));
+        const h = ym * r;
+        const x = ox + i * barW;
+        ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
+        ctx.fillRect(x, oy - h, Math.max(1, barW - (bars <= 20 ? 1 : 0.3)), h);
+        if (bars <= 20) {
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.72)";
+          ctx.lineWidth = 0.8;
+          ctx.strokeRect(x, oy - h, Math.max(1, barW - 1), h);
+        }
+      }
+
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ox, oy, r, -Math.PI / 2, 0, false);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#93a4bc";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - r - 6);
+      ctx.lineTo(ox, oy);
+      ctx.lineTo(ox + r + 8, oy);
+      ctx.stroke();
+
+      ctx.fillStyle = "#e8eef6";
+      ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText("0", ox - 10, oy + 12);
+      ctx.fillText("1", ox + r - 3, oy + 12);
+      ctx.fillText("1", ox - 11, oy - r + 4);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillText("area=π/4", ox + 28, oy - 36);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText("×4", ox + r + 14, oy - r / 2 + 3);
+      ctx.fillStyle = "#93a4bc";
+      ctx.fillText("= π", ox + r + 12, oy - r / 2 + 16);
+
+      updatePiDiagramCopy(n);
+    }
+
+    function jsPi(n) {
+      let total = 0.0;
+      const dx = 1.0 / n;
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5) * dx;
+        total += Math.sqrt(1.0 - x * x);
+      }
+      return 4.0 * total * dx;
+    }
+
+    function measureMs(fn, useMedian) {
+      if (!useMedian) {
+        const t0 = performance.now();
+        const val = fn();
+        return { ms: performance.now() - t0, val };
+      }
+      fn();
+      const times = [];
+      let val = 0;
+      for (let i = 0; i < 5; i++) {
+        const t0 = performance.now();
+        val = fn();
+        times.push(performance.now() - t0);
+      }
+      times.sort((a, b) => a - b);
+      return { ms: times[2], val };
+    }
+
+    function highlightPiPreset(n) {
+      document.getElementById("preset-quick").classList.toggle("active-chip", n === 50000);
+      document.getElementById("preset-std").classList.toggle("active-chip", n === 500000);
+      document.getElementById("preset-heavy").classList.toggle("active-chip", n === 2000000);
+    }
+
+    function buildVerdict(data) {
+      const isTech = audience === "tech";
+      const { wMs, jMs, pyMs, wVal, jVal, n } = data;
+      const diff = Math.abs(wVal - jVal);
+      const bothSubTick = wMs < 0.1 && jMs < 0.1;
+      const maxLive = Math.max(wMs, jMs);
+      const isTie = !bothSubTick && Math.abs(wMs - jMs) <= Math.max(0.15, 0.12 * maxLive);
+
+      let headline = "";
+      if (bothSubTick) {
+        headline = isTech
+          ? "Both live runs < 0.1 ms — timer coarsened; increase N"
+          : "Too fast for the stopwatch — try Standard (500k) or Heavy (2M)";
+      } else if (isTie) {
+        headline = isTech
+          ? "Virtual tie: pywac ≈ Browser JS (within jitter margin)"
+          : "Virtual tie with Chrome's JS engine";
+      } else if (wMs < jMs) {
+        headline = wMs < 0.05
+          ? `pywac finished first (< 0.1 ms vs ${fmtMs(jMs)})`
+          : `pywac edged ahead by ${(jMs / wMs).toFixed(2)}×`;
+      } else {
+        headline = jMs < 0.05
+          ? `Browser JS finished first (< 0.1 ms vs ${fmtMs(wMs)})`
+          : `Browser JS edged ahead by ${(wMs / jMs).toFixed(2)}×`;
+      }
+
+      if (pyMs !== null && wMs >= 0.05) {
+        headline += isTech
+          ? ` · ~${(pyMs / wMs).toFixed(0)}× vs rec CPython`
+          : ` · ~${(pyMs / wMs).toFixed(0)}× faster than standard Python`;
+      }
+
+      const sub = isTech
+        ? `N=${n.toLocaleString()} · Δπ=${diff.toExponential(1)} · unit: ms`
+        : `Both estimated π ≈ ${wVal.toFixed(5)}`;
+
+      return { headline, sub, isTie, bothSubTick };
+    }
+
+    function setMetricHtml(metricEl, prefix, ms, showSec) {
+      metricEl.textContent = prefix ? `${prefix}${fmtMs(ms)}` : fmtMs(ms);
+      if (showSec) {
+        const secSpan = document.createElement("span");
+        secSpan.className = "lane-sec";
+        secSpan.textContent = fmtSecHint(ms);
+        metricEl.appendChild(secSpan);
+      }
+    }
+
+    function renderRaceView(data, animate) {
+      stopRaceAnimation();
+      const isTech = audience === "tech";
+      const { measured, pending, n } = data;
+      const v = buildVerdict(data);
+
+      document.getElementById("race-verdict").textContent = v.headline;
+      document.getElementById("race-verdict-sub").textContent = v.sub;
+
+      const container = document.getElementById("race-lanes");
+      container.innerHTML = "";
+
+      const bars = [];
+      measured.forEach((e, idx) => {
+        const lane = document.createElement("div");
+        lane.className = "lane";
+
+        const top = document.createElement("div");
+        top.className = "lane-top";
+
+        const left = document.createElement("div");
+        left.className = "lane-name";
+
+        const rankSpan = document.createElement("span");
+        if (v.bothSubTick && (e.k === "w" || e.k === "j")) {
+          rankSpan.textContent = "—";
+        } else if (v.isTie && (e.k === "w" || e.k === "j") && idx <= 1) {
+          rankSpan.textContent = "TIE";
+          rankSpan.style.color = "var(--accent)";
+        } else {
+          rankSpan.textContent = `#${idx + 1}`;
+        }
+        left.appendChild(rankSpan);
+
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = e.name;
+        left.appendChild(nameSpan);
+
+        const roleSpan = document.createElement("span");
+        roleSpan.className = "lane-role";
+        roleSpan.textContent = isTech ? e.techRole : e.simpleRole;
+        left.appendChild(roleSpan);
+
+        const tag = document.createElement("span");
+        tag.className = "lane-tag";
+        tag.textContent = e.tag;
+        left.appendChild(tag);
+
+        const metric = document.createElement("span");
+        metric.className = "lane-metric";
+        setMetricHtml(metric, "", e.ms, true);
+
+        top.appendChild(left);
+        top.appendChild(metric);
+
+        const track = document.createElement("div");
+        track.className = "track";
+        const fill = document.createElement("div");
+        fill.className = `fill ${e.cls}`.trim();
+        track.appendChild(fill);
+
+        lane.appendChild(top);
+        lane.appendChild(track);
+        container.appendChild(lane);
+        bars.push({ fill, metric, ms: e.ms });
+      });
+
+      const pendingBox = document.getElementById("race-pending");
+      if (pending.length > 0) {
+        pendingBox.classList.remove("hidden");
+        const listText = pending.map((e) => e.name).join(" · ");
+        pendingBox.textContent = isTech
+          ? `Unmeasured at N=${n.toLocaleString()} (unranked): ${listText}. CPython baseline is recorded only at N=500,000.`
+          : `Not measured at this setting: ${listText}. Click "Standard (500k)" to race against standard Python too.`;
+      } else {
+        pendingBox.classList.add("hidden");
+      }
+
+      const maxMs = Math.max(...measured.map((e) => e.ms), 0.1);
+      const minMs = Math.min(...measured.map((e) => e.ms));
+
+      if (!animate || maxMs < 0.1) {
+        bars.forEach((b) => {
+          const pct = v.bothSubTick ? 100 : (minMs > 0 ? Math.max(3, (b.ms / maxMs) * 100) : 100);
+          b.fill.style.width = `${pct.toFixed(1)}%`;
+          setMetricHtml(b.metric, "", b.ms, true);
+        });
+        return;
+      }
+
+      const replayDurationMs = maxMs > 15 ? 2900 : 1200;
+      const start = performance.now();
+
+      function tick(now) {
+        const t = Math.min(1, (now - start) / replayDurationMs);
+        const simTime = t * maxMs;
+        for (const b of bars) {
+          const target = Math.max(b.ms, 0.05);
+          const pct = Math.min(100, (simTime / target) * 100);
+          b.fill.style.width = `${pct.toFixed(1)}%`;
+          if (pct >= 100) {
+            setMetricHtml(b.metric, "DONE · ", b.ms, true);
+          } else {
+            b.metric.textContent = `${simTime.toFixed(1)} ms / ${fmtMs(b.ms)}`;
+          }
+        }
+        if (t < 1) {
+          raceRafId = requestAnimationFrame(tick);
+        } else {
+          raceRafId = null;
+          bars.forEach((b) => {
+            b.fill.style.width = "100%";
+            setMetricHtml(b.metric, "", b.ms, true);
+          });
+        }
+      }
+
+      raceRafId = requestAnimationFrame(tick);
+    }
+
+    function runRace() {
+      const notice = document.getElementById("pi-notice");
+      notice.classList.add("hidden");
+
+      const rawStr = document.getElementById("pi-n").value.trim();
+      const rawNum = Number(rawStr);
+      if (rawStr === "" || !Number.isFinite(rawNum)) {
+        notice.textContent = "Enter a whole number of strips (for example 50000, 500000, or 2000000).";
+        notice.classList.remove("hidden");
+        return;
+      }
+
+      let n = rawNum;
+      const reasons = [];
+      if (!Number.isInteger(n)) {
+        n = Math.round(n);
+        reasons.push(`rounded ${rawNum} to whole number ${n.toLocaleString()}`);
+      }
+      if (n < 1000) {
+        reasons.push(`raised ${n.toLocaleString()} to 1,000 (smaller loops finish too fast for a browser stopwatch)`);
+        n = 1000;
+      } else if (n > 5000000) {
+        reasons.push(`capped ${n.toLocaleString()} at 5,000,000 to keep your browser responsive`);
+        n = 5000000;
+      }
+      if (reasons.length > 0) {
+        document.getElementById("pi-n").value = String(n);
+        notice.textContent = `Adjusted strip count: ${reasons.join("; ")}.`;
+        notice.classList.remove("hidden");
+      }
+
+      drawPiDiagram(n);
+      highlightPiPreset(n);
+
+      if (!mods.pi) {
+        document.getElementById("race-verdict").textContent = "Waiting for .wasm files (serve docs/ via python -m http.server).";
+        return;
+      }
+
+      const useMedian = document.getElementById("pi-median").checked;
+      const wRun = measureMs(() => {
+        mods.pi.__pywac_err.value = 0;
+        return mods.pi.estimate_pi(BigInt(n));
+      }, useMedian);
+      const jRun = measureMs(() => jsPi(n), useMedian);
+      const pyMs = RECORDED_PI_CPYTHON_MS[n] ?? null;
+      const cMs = RECORDED_C_MS[n] ?? null;
+
+      const all = [
+        { k: "w", name: "pywac", simpleRole: "(this project)", techRole: "estimate_pi.wasm", tag: "LIVE .WASM", ms: wRun.ms, cls: "" },
+        { k: "j", name: "Browser JS", simpleRole: "(Chrome's engine)", techRole: "V8 JS loop", tag: "LIVE V8", ms: jRun.ms, cls: "js" },
+        { k: "p", name: "CPython 3.13", simpleRole: "(standard Python)", techRole: "desktop bench_pywac.py", tag: "RECORDED", ms: pyMs, cls: "py" },
+        { k: "c", name: "Native C (-O3)", simpleRole: "(manual C code)", techRole: "gcc -O3 baseline", tag: "NO DATA", ms: cMs, cls: "c" }
+      ];
+
+      const measured = all.filter((e) => typeof e.ms === "number").sort((a, b) => a.ms - b.ms);
+      const pending = all.filter((e) => typeof e.ms !== "number");
+
+      lastRaceData = { measured, pending, n, wMs: wRun.ms, jMs: jRun.ms, pyMs, wVal: wRun.val, jVal: jRun.val };
+      renderRaceView(lastRaceData, true);
+      renderScoreTable();
+    }
+
+    /* ---------- CH-03 Dynamic Prime Spiral & Safety ---------- */
+    function jsPrimes(limit) {
+      if (limit < 2) return 0;
+      let count = 1;
+      for (let cand = 3; cand <= limit; cand += 2) {
+        const lim = Math.floor(Math.sqrt(cand));
+        let ok = true;
+        for (let d = 3; d <= lim; d += 2) {
+          if (cand % d === 0) { ok = false; break; }
+        }
+        if (ok) count++;
+      }
+      return count;
+    }
+
+    function updateSpiralCaption(limit, primeCount, delta) {
+      const box = document.getElementById("spiral-count-line");
+      let deltaTxt = "";
+      if (delta !== null && delta !== 0) {
+        const absD = Math.abs(delta).toLocaleString();
+        deltaTxt = delta > 0 ? ` (+${absD} more dots)` : ` (-${absD} fewer dots)`;
+      } else if (delta === 0) {
+        deltaTxt = " (same dot count)";
+      }
+
+      if (limit < 1) {
+        box.innerHTML = `<strong>Dots shown:</strong> 0 primes — range ends at ${limit.toLocaleString()} (below 2)${deltaTxt}`;
+      } else if (limit === 1) {
+        box.innerHTML = `<strong>Dots shown:</strong> 0 primes — only center "1" is in range (1 is not prime)${deltaTxt}`;
+      } else {
+        box.innerHTML = `<strong>Dots shown:</strong> ${fmtPrimes(primeCount)} in 1–${limit.toLocaleString()}${deltaTxt}`;
+      }
+    }
+
+    function drawPrimeSpiral(limit, trackDelta) {
+      const canvas = document.getElementById("prime-canvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+
+      ctx.fillStyle = "#04070c";
+      ctx.fillRect(0, 0, W, H);
+
+      let primeCount = 0;
+
+      if (limit < 1) {
+        ctx.strokeStyle = "rgba(147, 164, 188, 0.14)";
+        ctx.strokeRect(24, 24, W - 48, H - 48);
+        ctx.fillStyle = "#93a4bc";
+        ctx.textAlign = "center";
+        ctx.font = "bold 14px ui-sans-serif, system-ui, sans-serif";
+        ctx.fillText("0 prime dots", W / 2, H / 2 - 8);
+        ctx.font = "12px ui-monospace, Menlo, monospace";
+        ctx.fillText(`No whole numbers ≥ 2 up to ${limit.toLocaleString()}`, W / 2, H / 2 + 14);
+        ctx.textAlign = "left";
+      } else {
+        const sieveMax = Math.max(2, limit);
+        const isPrime = new Uint8Array(sieveMax + 1);
+        isPrime.fill(1, 2);
+        for (let p = 2; p * p <= sieveMax; p++) {
+          if (isPrime[p]) {
+            for (let m = p * p; m <= sieveMax; m += p) isPrime[m] = 0;
+          }
+        }
+        for (let n = 2; n <= limit; n++) {
+          if (isPrime[n]) primeCount++;
+        }
+
+        let side = Math.ceil(Math.sqrt(limit));
+        if (side % 2 === 0) side += 1;
+        if (side < 3) side = 3;
+
+        if (side <= 15) {
+          const cell = W / side;
+          let x = Math.floor(side / 2);
+          let y = Math.floor(side / 2);
+          let dx = 1, dy = 0, segLen = 1, segPassed = 0, turns = 0;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          const fontSize = Math.max(9, Math.min(20, Math.floor(cell * 0.34)));
+          ctx.font = `bold ${fontSize}px ui-monospace, Menlo, monospace`;
+
+          for (let n = 1; n <= limit; n++) {
+            const px = x * cell;
+            const py = y * cell;
+            let bg = "#0e1522";
+            let fg = "#64748b";
+            if (n === 1) {
+              bg = "rgba(251, 191, 36, 0.25)";
+              fg = "#fbbf24";
+            } else if (isPrime[n]) {
+              const isTwin = (n + 2 <= limit && isPrime[n + 2]) || (n - 2 >= 2 && isPrime[n - 2]);
+              bg = isTwin ? "rgba(52, 211, 153, 0.28)" : "rgba(56, 189, 248, 0.28)";
+              fg = isTwin ? "#34d399" : "#38bdf8";
+            }
+            ctx.fillStyle = bg;
+            ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+            ctx.strokeStyle = "rgba(147, 164, 188, 0.16)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px + 1, py + 1, cell - 2, cell - 2);
+            ctx.fillStyle = fg;
+            ctx.fillText(String(n), px + cell / 2, py + cell / 2);
+
+            x += dx; y += dy; segPassed++;
+            if (segPassed === segLen) {
+              segPassed = 0;
+              const tmp = dx; dx = -dy; dy = tmp;
+              turns++;
+              if (turns % 2 === 0) segLen++;
+            }
+          }
+          ctx.textAlign = "left";
+          ctx.textBaseline = "alphabetic";
+        } else if (side <= W) {
+          const off = document.createElement("canvas");
+          off.width = side;
+          off.height = side;
+          const octx = off.getContext("2d");
+          const img = octx.createImageData(side, side);
+          const data = img.data;
+
+          for (let i = 0; i < data.length; i += 4) {
+            data[i] = 4; data[i + 1] = 7; data[i + 2] = 12; data[i + 3] = 255;
+          }
+
+          let x = Math.floor(side / 2);
+          let y = Math.floor(side / 2);
+          let dx = 1, dy = 0, segLen = 1, segPassed = 0, turns = 0;
+
+          for (let n = 1; n <= limit; n++) {
+            const idx = (y * side + x) * 4;
+            if (n === 1) {
+              data[idx] = 251; data[idx + 1] = 191; data[idx + 2] = 36;
+            } else if (isPrime[n]) {
+              const isTwin = (n + 2 <= limit && isPrime[n + 2]) || (n - 2 >= 2 && isPrime[n - 2]);
+              if (isTwin) {
+                data[idx] = 52; data[idx + 1] = 211; data[idx + 2] = 153;
+              } else {
+                data[idx] = 56; data[idx + 1] = 189; data[idx + 2] = 248;
+              }
+            } else {
+              data[idx] = 11; data[idx + 1] = 17; data[idx + 2] = 27;
+            }
+            x += dx; y += dy; segPassed++;
+            if (segPassed === segLen) {
+              segPassed = 0;
+              const tmp = dx; dx = -dy; dy = tmp;
+              turns++;
+              if (turns % 2 === 0) segLen++;
+            }
+          }
+          octx.putImageData(img, 0, 0);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(off, 0, 0, W, H);
+        } else {
+          const img = ctx.createImageData(W, H);
+          const data = img.data;
+          const prio = new Uint8Array(W * H);
+          for (let i = 0; i < data.length; i += 4) {
+            data[i] = 4; data[i + 1] = 7; data[i + 2] = 12; data[i + 3] = 255;
+          }
+
+          let x = Math.floor(side / 2);
+          let y = Math.floor(side / 2);
+          let dx = 1, dy = 0, segLen = 1, segPassed = 0, turns = 0;
+
+          for (let n = 1; n <= limit; n++) {
+            const px = Math.min(W - 1, Math.floor((x / side) * W));
+            const py = Math.min(H - 1, Math.floor((y / side) * H));
+            const pIdx = py * W + px;
+            const dIdx = pIdx * 4;
+
+            if (n === 1 && prio[pIdx] < 4) {
+              prio[pIdx] = 4;
+              data[dIdx] = 251; data[dIdx + 1] = 191; data[dIdx + 2] = 36;
+            } else if (isPrime[n]) {
+              const isTwin = (n + 2 <= limit && isPrime[n + 2]) || (n - 2 >= 2 && isPrime[n - 2]);
+              const want = isTwin ? 3 : 2;
+              if (prio[pIdx] < want) {
+                prio[pIdx] = want;
+                if (isTwin) {
+                  data[dIdx] = 52; data[dIdx + 1] = 211; data[dIdx + 2] = 153;
+                } else {
+                  data[dIdx] = 56; data[dIdx + 1] = 189; data[dIdx + 2] = 248;
+                }
+              }
+            } else if (prio[pIdx] < 1) {
+              prio[pIdx] = 1;
+              data[dIdx] = 11; data[dIdx + 1] = 17; data[dIdx + 2] = 27;
+            }
+
+            x += dx; y += dy; segPassed++;
+            if (segPassed === segLen) {
+              segPassed = 0;
+              const tmp = dx; dx = -dy; dy = tmp;
+              turns++;
+              if (turns % 2 === 0) segLen++;
+            }
+          }
+          ctx.putImageData(img, 0, 0);
+        }
+      }
+
+      if (trackDelta && lastSpiralCount !== null) {
+        lastSpiralDelta = primeCount - lastSpiralCount;
+      } else {
+        lastSpiralDelta = null;
+      }
+      lastSpiralLimit = limit;
+      lastSpiralCount = primeCount;
+      updateSpiralCaption(limit, primeCount, lastSpiralDelta);
+    }
+
+    function renderPrimeCard(d) {
+      const isTech = audience === "tech";
+      const badge = document.getElementById("prime-badge");
+      const out = document.getElementById("prime-out");
+      const why = document.getElementById("prime-why");
+
+      badge.classList.remove("hidden");
+      badge.className = d.matched ? "badge-ok" : "badge-err";
+      badge.textContent = d.matched ? "EXACT MATCH" : "MISMATCH";
+
+      out.className = d.matched ? "check-body ok" : "check-body err";
+      if (isTech) {
+        out.textContent =
+          `limit = ${d.limit.toLocaleString()}\n` +
+          `count_primes.wasm : ${fmtPrimes(d.wCount)} (${fmtMs(d.wMs)})\n` +
+          `JS reference      : ${fmtPrimes(d.jCount)} (${fmtMs(d.jMs)})\n` +
+          `parity            : ${d.matched ? "EQUAL" : "DIVERGED"}`;
+      } else {
+        out.textContent = d.matched
+          ? `Both found ${fmtPrimes(d.wCount)} up to ${d.limit.toLocaleString()}.\n` +
+            `pywac took ${fmtMs(d.wMs)} · Chrome JS took ${fmtMs(d.jMs)}.`
+          : `Mismatch up to ${d.limit.toLocaleString()}: pywac got ${d.wCount}, JS got ${d.jCount}.`;
+      }
+
+      if (d.limit < 2) {
+        why.textContent =
+          `Why 0 primes for ${d.limit.toLocaleString()}? Prime numbers start at 2 — a prime must be a whole number greater than 1 with exactly two divisors (1 and itself). Numbers like 1, 0, and negatives are not prime, so both engines return 0 directly without changing your input.`;
+        why.classList.remove("hidden");
+      } else {
+        why.classList.add("hidden");
+      }
+    }
+
+    function renderTrapCard(d) {
+      const isTech = audience === "tech";
+      const badge = document.getElementById("trap-badge");
+      const out = document.getElementById("trap-out");
+      badge.classList.remove("hidden");
+      badge.className = d.trapped ? "badge-ok" : "badge-err";
+      badge.textContent = d.trapped ? "CAUGHT SAFELY" : "FAILED";
+      out.className = d.trapped ? "check-body ok" : "check-body err";
+
+      if (d.trapped) {
+        out.textContent = isTech
+          ? `Trap raised cleanly on estimate_pi(0n).\n__pywac_err = ${d.errCode} (ZeroDivisionError)`
+          : "pywac stopped the impossible 1 ÷ 0 calculation and raised a Python-style error — no broken silent answer.";
+      } else {
+        out.textContent = "Unexpected return on estimate_pi(0) — trap did not fire.";
+      }
+    }
+
+    function highlightPrimePreset(n) {
+      document.getElementById("pr-1k").classList.toggle("active-chip", n === 1000);
+      document.getElementById("pr-50k").classList.toggle("active-chip", n === 50000);
+      document.getElementById("pr-150k").classList.toggle("active-chip", n === 150000);
+    }
+
+    function runPrimes() {
+      const notice = document.getElementById("prime-notice");
+      notice.classList.add("hidden");
+
+      if (!mods.primes) {
+        document.getElementById("prime-out").textContent = "Waiting for .wasm files (serve over HTTP).";
+        return;
+      }
+
+      const rawStr = document.getElementById("prime-n").value.trim();
+      const rawNum = Number(rawStr);
+      if (rawStr === "" || !Number.isFinite(rawNum)) {
+        notice.textContent = "Please enter a whole number (for example: -5, 0, 1, 2, 1000, or 50000).";
+        notice.classList.remove("hidden");
+        return;
+      }
+
+      let limit = rawNum;
+      const reasons = [];
+      if (!Number.isInteger(limit)) {
+        limit = Math.floor(limit);
+        reasons.push(`rounded down from ${rawNum} to whole number ${limit.toLocaleString()} (primes are checked on whole numbers)`);
+      }
+      if (limit > 500000) {
+        reasons.push(`capped from ${limit.toLocaleString()} to 500,000 to keep your browser responsive`);
+        limit = 500000;
+      } else if (limit < -1000000) {
+        reasons.push(`capped from ${limit.toLocaleString()} to -1,000,000 (every number below 2 has 0 primes)`);
+        limit = -1000000;
+      }
+
+      if (reasons.length > 0) {
+        document.getElementById("prime-n").value = String(limit);
+        notice.textContent = `Adjusted input: ${reasons.join("; ")}.`;
+        notice.classList.remove("hidden");
+      }
+
+      highlightPrimePreset(limit);
+
+      let wCount = 0;
+      let wMs = 0;
+      try {
+        mods.primes.__pywac_err.value = 0;
+        const t0 = performance.now();
+        wCount = Number(mods.primes.count_primes(BigInt(limit)));
+        wMs = performance.now() - t0;
+      } catch (err) {
+        document.getElementById("prime-out").className = "check-body err";
+        document.getElementById("prime-out").textContent = `WASM call failed for limit=${limit}: ${err.message}`;
+        return;
+      }
+
+      const t1 = performance.now();
+      const jCount = jsPrimes(limit);
+      const jMs = performance.now() - t1;
+
+      drawPrimeSpiral(limit, true);
+      lastPrimeData = { limit, wCount, jCount, wMs, jMs, matched: wCount === jCount };
+      renderPrimeCard(lastPrimeData);
+    }
+
+    function updateWasmSizeStrip() {
+      const items = [];
+      let total = 0;
+      if (sizes.particles != null) { items.push(`step_particles.wasm: ${(sizes.particles / 1024).toFixed(1)} KB`); total += sizes.particles; }
+      if (sizes.pi != null) { items.push(`estimate_pi.wasm: ${(sizes.pi / 1024).toFixed(1)} KB`); total += sizes.pi; }
+      if (sizes.primes != null) { items.push(`count_primes.wasm: ${(sizes.primes / 1024).toFixed(1)} KB`); total += sizes.primes; }
+      document.getElementById("size-live-total").textContent = total > 0 ? `${(total / 1024).toFixed(1)} KB` : "HTTP needed";
+      document.getElementById("wasm-sizes-box").textContent = items.length
+        ? `Measured live from loaded binaries: ${items.join(" · ")} (total ${(total / 1024).toFixed(1)} KB)`
+        : "Loaded .wasm files: unavailable (serve docs/ with: python -m http.server 8000)";
+    }
+
+    async function loadWasm(path) {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`${path} (${res.status})`);
+      const bytes = await res.arrayBuffer();
+      const { instance } = await WebAssembly.instantiate(bytes, {});
+      return { exports: instance.exports, byteLength: bytes.byteLength };
+    }
+
+    async function init() {
+      particles = makeParticles(180);
+      drawParticles(false);
+      drawPiDiagram(500000);
+      drawPrimeSpiral(50000, false);
+      applyAudience();
+
+      document.getElementById("aud-simple").addEventListener("click", () => { audience = "simple"; applyAudience(); });
+      document.getElementById("aud-tech").addEventListener("click", () => { audience = "tech"; applyAudience(); });
+
+      document.getElementById("source-mode").addEventListener("change", syncHeader);
+      document.getElementById("prev-ch").addEventListener("click", () => { flashKey("k-prev"); switchChannel(currentCh - 1); });
+      document.getElementById("next-ch").addEventListener("click", () => { flashKey("k-next"); switchChannel(currentCh + 1); });
+      document.querySelectorAll(".wall-tv").forEach((el) => {
+        el.addEventListener("click", () => switchChannel(Number(el.dataset.ch)));
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (["INPUT", "SELECT"].includes(e.target.tagName)) return;
+        if (e.key === "ArrowLeft") { flashKey("k-prev"); switchChannel(currentCh - 1); }
+        if (e.key === "ArrowRight") { flashKey("k-next"); switchChannel(currentCh + 1); }
+        if (["1", "2", "3", "4"].includes(e.key)) switchChannel(Number(e.key) - 1);
+      });
+
+      document.getElementById("sim-toggle").addEventListener("click", (e) => {
+        paused = !paused;
+        e.target.textContent = paused ? "Resume" : "Pause";
+      });
+      document.getElementById("sim-reset").addEventListener("click", () => {
+        particles = makeParticles(Number(document.getElementById("sim-count").value) || 180);
+        drawParticles(false);
+      });
+      document.getElementById("sim-links").addEventListener("click", (e) => {
+        showLinks = !showLinks;
+        e.target.classList.toggle("active-chip", showLinks);
+      });
+      document.getElementById("sim-count").addEventListener("change", (e) => {
+        particles = makeParticles(Number(e.target.value) || 180);
+        drawParticles(false);
+      });
+
+      document.getElementById("preset-quick").addEventListener("click", () => { document.getElementById("pi-n").value = "50000"; runRace(); });
+      document.getElementById("preset-std").addEventListener("click", () => { document.getElementById("pi-n").value = "500000"; runRace(); });
+      document.getElementById("preset-heavy").addEventListener("click", () => { document.getElementById("pi-n").value = "2000000"; runRace(); });
+      document.getElementById("run-pi").addEventListener("click", runRace);
+      document.getElementById("pi-median").addEventListener("change", () => { if (mods.pi) runRace(); });
+
+      document.getElementById("pr-1k").addEventListener("click", () => { document.getElementById("prime-n").value = "1000"; runPrimes(); });
+      document.getElementById("pr-50k").addEventListener("click", () => { document.getElementById("prime-n").value = "50000"; runPrimes(); });
+      document.getElementById("pr-150k").addEventListener("click", () => { document.getElementById("prime-n").value = "150000"; runPrimes(); });
+      document.getElementById("run-prime").addEventListener("click", runPrimes);
+
+      document.getElementById("probe-div0").addEventListener("click", () => {
+        if (!mods.pi) return;
+        mods.pi.__pywac_err.value = 0;
+        try {
+          mods.pi.estimate_pi(0n);
+          lastTrapData = { trapped: false, errCode: 0 };
+        } catch {
+          lastTrapData = { trapped: true, errCode: mods.pi.__pywac_err.value };
+        }
+        renderTrapCard(lastTrapData);
+      });
+
+      try {
+        const [p, pi, pr] = await Promise.all([
+          loadWasm("wasm/step_particles.wasm"),
+          loadWasm("wasm/estimate_pi.wasm"),
+          loadWasm("wasm/count_primes.wasm"),
+        ]);
+        mods.particles = p.exports; sizes.particles = p.byteLength;
+        mods.pi = pi.exports; sizes.pi = pi.byteLength;
+        mods.primes = pr.exports; sizes.primes = pr.byteLength;
+        const totalKb = ((p.byteLength + pi.byteLength + pr.byteLength) / 1024).toFixed(1);
+        document.getElementById("loader-status").textContent = `3 .wasm ready (${totalKb} KB)`;
+        updateWasmSizeStrip();
+        updateStatPills();
+        requestAnimationFrame(loop);
+      } catch {
+        document.getElementById("loader-status").textContent = "serve via HTTP (python -m http.server)";
+        updateWasmSizeStrip();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

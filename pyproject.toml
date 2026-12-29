@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pywac"
+version = "0.2.0"
+description = "A pure-Python compiler targeting WebAssembly with AST optimization and linear arena memory."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "wasmtime>=20.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+pywac = "pywac.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
