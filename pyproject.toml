@@ -8,6 +8,21 @@ version = "0.2.0"
 description = "A pure-Python compiler targeting WebAssembly with AST optimization and linear arena memory."
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+authors = [
+    { name = "Balaji Seshadri" },
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Compilers",
+]
 dependencies = [
     "wasmtime>=20.0.0",
 ]
@@ -19,6 +34,10 @@ dev = [
 
 [project.scripts]
 pywac = "pywac.cli:main"
+
+[project.urls]
+Homepage = "https://Krishnapriyan-10.github.io/pywac/"
+Repository = "https://github.com/Krishnapriyan-10/pywac"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
