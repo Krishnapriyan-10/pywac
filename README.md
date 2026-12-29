@@ -4,7 +4,7 @@
 
 Designed around the same hybrid model used by Numba and Cython: normal Python handles your application shell (I/O, APIs, UI, libraries), while `@pywac.compile` accelerates numeric hot paths with flat linear memory and compile-time AST optimizations.
 
-Live demo (after enabling GitHub Pages on `/docs`): `https://<your-username>.github.io/<repo-name>/`
+Live demo (after enabling GitHub Pages on `/docs`): `https://Krishnapriyan-10.github.io/pywac/`
 
 ---
 
@@ -33,7 +33,7 @@ Live demo (after enabling GitHub Pages on `/docs`): `https://<your-username>.git
 Requires **Python 3.10+** and `wasmtime`.
 
 ```bash
-git clone [https://github.com/](https://github.com/)<your-username>/<repo-name>.git
+git clone https://github.com/Krishnapriyan-10/pywac.git
 cd pywac
 pip install -e . --no-build-isolation --no-deps
 ```
